@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Security Check</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap');
+        
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .card {
+            backdrop-filter: blur(10px);
+            background: rgba(255, 255, 255, 0.95);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+        }
+
+        .animate-pop {
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.8) translateY(20px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        /* Confetti Animation */
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background-color: #f00;
+            animation: fall linear forwards;
+        }
+
+        @keyframes fall {
+            to { transform: translateY(100vh) rotate(720deg); }
+        }
+
+        .btn-hover-effect:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center p-4">
+
+    <!-- Main Container -->
+    <div id="app" class="w-full max-w-md">
+        <!-- Content injected by JS -->
+    </div>
+
+    <script>
+        // --- Configuration ---
+        // Replace this URL with the actual link to your PDF file (Google Drive, Dropbox, etc.)
+        const PDF_URL = "https://drive.google.com/drive/folders/1OwKbTH-k1VkcVNiWg0KdiLx70m2LVZ6f?usp=sharing";
+        
+        // --- State Management ---
+        let currentStep = 0;
+        let noButtonMoves = 0;
+
+        // --- Content Data ---
+        const steps = [
+            {
+                type: 'intro',
+                icon: 'shield-alert',
+                title: "Lab chahiye to click kar!",
+                text: "Hold up! Before you can access the confidential file, we need to verify your identity with a few highly scientific questions.",
+                btnText: "Start "
+            },
+            {
+                type: 'question',
+                question: "First off, who is the coolest person for sending you this file?",
+                answers: [
+                    { text: "Darpan Sir 😎", correct: true },
+                    { text: "Someone else...", correct: false }
+                ]
+            },
+            {
+                type: 'question',
+                question: "Do you promise to buy me snacks next time we meet?",
+                answers: [
+                    { text: "Yes, obviously 🍕", correct: true },
+                    { text: "In your dreams", correct: false }
+                ]
+            },
+            {
+                type: 'trick', // The "Runaway Button" trick
+                question: "East or west , Darpan is best",
+                yesText: "Yes.",
+                noText: "No way!"
+            },
+            {
+                type: 'success',
+                icon: 'file-check',
+                title: "Access Granted!",
+                text: "You have passed the test. You may now download the sacred texts.",
+                btnText: "Download PDF"
+            }
+        ];
+
+        // --- Render Functions ---
+
+        function render() {
+            const app = document.getElementById('app');
+            const stepData = steps[currentStep];
+            
+            let content = '';
+
+            // Card Wrapper
+            content += `<div class="card rounded-2xl p-8 text-center animate-pop relative overflow-hidden">`;
+
+            // Progress Bar (if not intro/success)
+            if (currentStep > 0 && currentStep < steps.length - 1) {
+                const progress = (currentStep / (steps.length - 1)) * 100;
+                content += `
+                    <div class="absolute top-0 left-0 w-full h-2 bg-gray-200">
+                        <div class="h-full bg-gradient-to-r from-blue-500 to-purple-600 transition-all duration-500" style="width: ${progress}%"></div>
+                    </div>
+                    <div class="mt-4 mb-2 text-xs font-bold text-gray-400 uppercase tracking-widest">Question ${currentStep} of ${steps.length - 2}</div>
+                `;
+            }
+
+            // Intro Step
+            if (stepData.type === 'intro') {
+                content += `
+                    <div class="flex justify-center mb-6">
+                        <div class="p-4 bg-red-100 rounded-full text-red-600">
+                            <i data-lucide="${stepData.icon}" class="w-12 h-12"></i>
+                        </div>
+                    </div>
+                    <h1 class="text-2xl font-bold text-gray-800 mb-4">${stepData.title}</h1>
+                    <p class="text-gray-600 mb-8 leading-relaxed">${stepData.text}</p>
+                    <button onclick="nextStep()" class="w-full bg-gray-900 text-white font-bold py-4 rounded-xl hover:bg-gray-800 transition-all btn-hover-effect">
+                        ${stepData.btnText}
+                    </button>
+                `;
+            } 
+            
+            // Standard Question Step
+            else if (stepData.type === 'question') {
+                content += `
+                    <h2 class="text-xl font-bold text-gray-800 mb-8 mt-4">${stepData.question}</h2>
+                    <div class="space-y-4">
+                        ${stepData.answers.map(ans => `
+                            <button onclick="handleAnswer(${ans.correct})" class="w-full bg-white border-2 border-gray-100 text-gray-700 font-semibold py-4 rounded-xl hover:border-purple-500 hover:text-purple-600 transition-all btn-hover-effect">
+                                ${ans.text}
+                            </button>
+                        `).join('')}
+                    </div>
+                `;
+            }
+
+            // Trick Question Step (Moving Button)
+            else if (stepData.type === 'trick') {
+                content += `
+                    <h2 class="text-xl font-bold text-gray-800 mb-12 mt-4">${stepData.question}</h2>
+                    <div class="flex flex-col gap-4 relative h-32 justify-center items-center">
+                        <button onclick="nextStep()" class="w-full max-w-[200px] bg-green-500 text-white font-bold py-3 rounded-xl hover:bg-green-600 transition-all shadow-lg z-10">
+                            ${stepData.yesText}
+                        </button>
+                        <button id="noBtn" onmouseover="moveButton()" onclick="moveButton()" class="w-full max-w-[200px] bg-red-500 text-white font-bold py-3 rounded-xl transition-all shadow-lg absolute top-16">
+                            ${stepData.noText}
+                        </button>
+                    </div>
+                `;
+            }
+
+            // Success Step
+            else if (stepData.type === 'success') {
+                content += `
+                    <div class="flex justify-center mb-6">
+                        <div class="p-4 bg-green-100 rounded-full text-green-600">
+                            <i data-lucide="${stepData.icon}" class="w-12 h-12"></i>
+                        </div>
+                    </div>
+                    <h1 class="text-2xl font-bold text-gray-800 mb-4">${stepData.title}</h1>
+                    <p class="text-gray-600 mb-8">${stepData.text}</p>
+                    <a href="${PDF_URL}" target="_blank" class="block w-full bg-gradient-to-r from-blue-600 to-purple-600 text-white font-bold py-4 rounded-xl hover:opacity-90 transition-all shadow-xl btn-hover-effect animate-bounce">
+                        ${stepData.btnText}
+                    </a>
+                `;
+                // Trigger confetti
+                setTimeout(createConfetti, 100);
+            }
+
+            content += `</div>`; // Close card
+            
+            // Footer
+            content += `
+                <div class="mt-8 text-center text-white/60 text-sm">
+                    <p>&copy; Official Verified Documents Inc.</p>
+                </div>
+            `;
+
+            app.innerHTML = content;
+            lucide.createIcons();
+        }
+
+        // --- Logic ---
+
+        function nextStep() {
+            currentStep++;
+            render();
+        }
+
+        function handleAnswer(isCorrect) {
+            if (isCorrect) {
+                nextStep();
+            } else {
+                // Shake effect for wrong answer
+                const card = document.querySelector('.card');
+                card.classList.add('animate-[shake_0.5s_ease-in-out]');
+                
+                // Show a quick toast or message (simplified here by changing button text briefly)
+                const btns = document.querySelectorAll('button');
+                btns.forEach(b => {
+                    const originalText = b.innerText;
+                    b.innerText = "Galat hai bc 🤨";
+                    b.classList.add('bg-red-50 text-red-500', 'border-red-200');
+                    setTimeout(() => {
+                        b.innerText = originalText;
+                        b.classList.remove('bg-red-50 text-red-500', 'border-red-200');
+                        card.classList.remove('animate-[shake_0.5s_ease-in-out]');
+                    }, 1000);
+                });
+            }
+        }
+
+        function moveButton() {
+            const btn = document.getElementById('noBtn');
+            if (!btn) return;
+
+            const card = document.querySelector('.card');
+            const cardRect = card.getBoundingClientRect();
+            
+            // Calculate random position within the card, but ensure it doesn't overlap too much with the Yes button
+            // Simple random logic:
+            const maxX = 150; 
+            const maxY = 100;
+            const minX = -150;
+            const minY = -100;
+
+            const randomX = Math.floor(Math.random() * (maxX - minX + 1)) + minX;
+            const randomY = Math.floor(Math.random() * (maxY - minY + 1)) + minY;
+
+            btn.style.transform = `translate(${randomX}px, ${randomY}px)`;
+            
+            // Change text if they keep trying
+            noButtonMoves++;
+            if (noButtonMoves > 3) {
+                btn.innerText = "Can't catch me!";
+            }
+        }
+
+        function createConfetti() {
+            const colors = ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff'];
+            for (let i = 0; i < 50; i++) {
+                const conf = document.createElement('div');
+                conf.classList.add('confetti');
+                conf.style.left = Math.random() * 100 + 'vw';
+                conf.style.top = -10 + 'px';
+                conf.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                conf.style.animationDuration = (Math.random() * 3 + 2) + 's';
+                document.body.appendChild(conf);
+                
+                // Remove after animation
+                setTimeout(() => {
+                    conf.remove();
+                }, 5000);
+            }
+        }
+
+        // Initialize
+        render();
+
+        // Add shake animation style dynamically
+        const styleSheet = document.createElement("style");
+        styleSheet.innerText = `
+            @keyframes shake {
+                0%, 100% { transform: translateX(0); }
+                10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+                20%, 40%, 60%, 80% { transform: translateX(5px); }
+            }
+        `;
+        document.head.appendChild(styleSheet);
+
+    </script>
+</body>
+</html>
